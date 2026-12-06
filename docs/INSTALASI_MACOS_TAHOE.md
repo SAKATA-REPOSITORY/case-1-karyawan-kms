@@ -222,4 +222,7 @@ Penjelasan fungsi tiap perintah:
 | `zsh: command not found: brew` setelah instalasi Homebrew | Path Homebrew belum tersimpan di `~/.zshrc` atau Terminal belum dibuka ulang. | Jalankan `echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc` (Apple Silicon) lalu buka tab Terminal baru. |
 | DBngin tidak bisa dibuka karena peringatan keamanan macOS Tahoe | Gatekeeper memblokir aplikasi unduhan pertama kali. | Buka **System Settings -> Privacy & Security**, gulir ke bawah lalu klik **Open Anyway** di samping keterangan DBngin. |
 | `command not found: mysql` di Terminal biasa | Binary MySQL milik DBngin berada di dalam paket DBngin, bukan di `/opt/homebrew/bin`. | Gunakan tombol ikon terminal **`>_`** langsung dari jendela DBngin untuk membuka sesi MySQL CLI. |
+| File dokumen yang diunggah gagal diunduh (`404`) atau gagal simpan (`Permission denied`) | Tautan simbolis `public/storage` belum dibuat atau hak akses folder `storage/` terkunci. | Jalankan `php artisan storage:link` dan pastikan folder `storage/` memiliki izin tulis (`chmod -R 775 storage bootstrap/cache`). |
 | Tampilan tidak berubah setelah mengedit file `.jsx` / `.css` | Browser membaca bundel `public/build` lama. | Jalankan `npm run build` (atau nyalakan `npm run dev` selama mengedit), lalu refresh browser. |
+
+*(Untuk daftar error spesifik tiap modul aplikasi seperti Dashboard, Pegawai, Upload Dokumen, Evaluasi, dan Unit, lihat [DOKUMENTASI_KMS.md](../DOKUMENTASI_KMS.md).)*

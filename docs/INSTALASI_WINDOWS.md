@@ -165,7 +165,11 @@ Buka browser dan akses **`http://127.0.0.1:8000`**.
 | Gejala | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
 | `mysql` gagal terhubung saat memakai `localhost` | Klien MySQL di Windows mencoba port/soket default yang berbeda dari MySQL Laragon. | Selalu gunakan `127.0.0.1` (`mysql -h 127.0.0.1 -P 3306 -u root` dan `DB_HOST=127.0.0.1` di `.env`). |
+| MySQL Laragon gagal Start (bentrok port `3306`) | Layanan MySQL lain (XAMPP / MySQL Service Windows) sedang memakai port `3306`. | Hentikan service MySQL lain di `services.msc`, lalu klik **Start All** ulang di Laragon. |
 | PowerShell menolak menjalankan `npm` atau skrip (`running scripts is disabled`) | Kebijakan eksekusi skrip PowerShell Windows masih `Restricted`. | Jalankan `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` di PowerShell, atau gunakan **Command Prompt / Laragon Terminal**. |
 | `php` atau `composer` tidak dikenali di PowerShell | Path binari PHP/Composer Laragon belum masuk ke Environment Variables Windows. | Buka lewat **Laragon Terminal**, atau tambahkan path `C:\laragon\bin\php\php-8.x` dan `C:\laragon\bin\composer` ke System PATH Windows. |
+| File dokumen yang diunggah gagal diunduh (`404`) | Tautan `public\storage` belum dibuat atau butuh izin symlink. | Jalankan `php artisan storage:link` di **Laragon Terminal** / PowerShell (jika gagal izin symlink di Windows lama, jalankan PowerShell sebagai Administrator). |
 | Halaman berubah atau blank putih setelah update kode JS | Hasil `npm run build` masih versi lama atau server `npm run dev` berhenti. | Jalankan `npm run build` lalu hard-refresh browser (`Ctrl + Shift + R`). |
 | Ingin mereset seluruh data demo ke kondisi awal | Data uji coba sudah berubah saat simulasi CRUD. | Jalankan `php artisan migrate:fresh --seed`. |
+
+*(Untuk daftar error spesifik tiap modul aplikasi seperti Dashboard, Pegawai, Upload Dokumen, Evaluasi, dan Unit, lihat [DOKUMENTASI_KMS.md](../DOKUMENTASI_KMS.md).)*

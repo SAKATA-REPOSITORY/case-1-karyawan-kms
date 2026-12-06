@@ -6,14 +6,14 @@ Panduan ini menjelaskan aplikasi **SIMPEG KMS (MVP v1)** secara menyeluruh dari 
 
 ## Daftar Isi
 1. [Tujuan Sistem dan Konsep Utama](#1-tujuan-sistem-dan-konsep-utama)
-2. [Panduan Penggunaan Aplikasi per Halaman](#2-panduan-penggunaan-aplikasi-per-halaman)
+2. [Panduan Penggunaan Aplikasi per Modul (beserta Error & Troubleshooting)](#2-panduan-penggunaan-aplikasi-per-modul-beserta-error--troubleshooting)
 3. [Alur Kerja dan Cara Sistem Bekerja](#3-alur-kerja-dan-cara-sistem-bekerja)
 4. [Struktur Database MySQL dan Kamus Data](#4-struktur-database-mysql-dan-kamus-data)
 5. [Peta Folder dan Daftar Rute Aplikasi](#5-peta-folder-dan-daftar-rute-aplikasi)
 6. [Alasan Pemilihan Teknologi](#6-alasan-pemilihan-teknologi)
 7. [Panduan Instalasi Lokal (Windows & macOS Tahoe)](#7-panduan-instalasi-lokal-windows--macos-tahoe)
 8. [Panduan Deploy ke Internet (Produksi)](#8-panduan-deploy-ke-internet-produksi)
-9. [Troubleshooting Umum](#9-troubleshooting-umum)
+9. [Troubleshooting Umum & Infrastruktur Sistem](#9-troubleshooting-umum--infrastruktur-sistem)
 
 ---
 
@@ -35,7 +35,7 @@ Panduan ini menjelaskan aplikasi **SIMPEG KMS (MVP v1)** secara menyeluruh dari 
 
 ---
 
-## 2. Panduan Penggunaan Aplikasi per Halaman
+## 2. Panduan Penggunaan Aplikasi per Modul (beserta Error & Troubleshooting)
 
 ### A. Dashboard Eksekutif (`/dashboard`)
 Halaman utama bagi pengambil keputusan, berisi:
@@ -53,6 +53,16 @@ Halaman utama bagi pengambil keputusan, berisi:
   - Pegawai berstatus `Perlu Perhatian` otomatis diletakkan di urutan teratas agar segera terlihat pimpinan.
   - Dilengkapi tombol filter cepat (`Semua`, `Perlu Perhatian`, `On Track`, `Selesai`) dan pagination 8 baris per halaman.
 
+**Kemungkinan Error & Troubleshooting Modul Dashboard (`/dashboard`):**
+
+| Gejala Error / Masalah | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| Grafik Recharts tidak muncul, tinggi nol, atau terpotong di layar kecil | Pembungkus grafik kehilangan kelas `min-w-0` / tinggi tetap, atau bundel Vite belum dibangun. | Jalankan `npm run build` lalu muat ulang browser (`Ctrl+Shift+R` / `Cmd+Shift+R`). |
+| Angka KPI rata-rata kinerja & target tampil `0%` atau grafik proyeksi pensiun kosong | Tabel masih kosong (seeder belum dijalankan) atau belum ada evaluasi pada pegawai berstatus `Aktif`. | Jalankan `php artisan migrate:fresh --seed` untuk data demo, atau input evaluasi pegawai di tab Evaluasi & Progres. |
+| Halaman Error 500 `SQLSTATE[42S02]: Base table or view not found` | Tabel database MySQL belum dibuat atau `.env` belum mengarah ke database `simpeg_kms`. | Pastikan `DB_DATABASE=simpeg_kms` di `.env`, lalu jalankan `php artisan migrate:fresh --seed`. |
+| Tabel Monitoring menampilkan `"Tidak ada pegawai berstatus ..."` | Filter status tertentu (misal `Selesai`) sedang aktif namun tidak ada pegawai aktif berstatus tersebut. | Klik tombol `"Tampilkan Semua Pegawai"` atau pilih filter `"Semua"`. |
+| Angka jumlah pegawai di KPI berbeda dengan total data di tabel Pegawai | KPI `Total Pegawai Aktif` hanya menghitung pegawai berstatus `Aktif`, sedangkan pegawai `Cuti` dan `Pensiun` dipisahkan di sub-teks. | Ini perilaku normal; cek keterangan di bawah angka KPI atau buka `/employees` untuk seluruh status. |
+
 ### B. Direktori & Data Pegawai (`/employees`)
 Halaman manajemen SDM penuh (CRUD):
 - **Pencarian & Filter Bertingkat:** Cari berdasarkan Nama, NIP, atau Email; saring berdasarkan Unit Penempatan, Jenjang Pendidikan, Jabatan Fungsional, serta tombol fokus `Mendekati Pensiun (<= 5 Tahun)` dan pengurutan (`Nama A-Z`, `Nama Z-A`, `Usia Tertua`, `Usia Termuda`, `Pendidikan`).
@@ -61,17 +71,50 @@ Halaman manajemen SDM penuh (CRUD):
   - Tersedia kotak **Prakiraan Pensiun Otomatis** yang menghitung tanggal dan sisa tahun pensiun secara langsung saat mengisi tanggal lahir dan batas usia pensiun.
 - **Hapus Pegawai:** Menggunakan dialog konfirmasi modal (dapat ditutup dengan tombol `Escape`).
 
+**Kemungkinan Error & Troubleshooting Modul Data Pegawai (`/employees`):**
+
+| Gejala Error / Masalah | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| Halaman `/employees` blank putih saat dibuka tanpa parameter filter | `filters` terkirim sebagai array kosong `[]` sehingga JS membaca `Array.prototype.sort` sebagai fungsi initializer `useState`. | Pastikan `EmployeeController@index` mengembalikan `filters` sebagai objek asosiatif dan `Employees/Index.jsx` sudah di-build ulang via `npm run build`. |
+| Error `400 Bad Request` (`InvalidFilterQuery` / `InvalidSortQuery`) | Parameter URL `filter[...]` atau `sort=` memakai nama kolom yang tidak diizinkan oleh `spatie/laravel-query-builder`. | Gunakan hanya filter resmi (`search`, `unit_id`, `education_grade`, `functional_position`, `status`, `retirement`) dan sort (`name`, `nip`, `education_grade`, `birth_date`, `status`), atau klik `"Reset Filter"`. |
+| Gagal simpan: `"NIP tersebut sudah terdaftar"` atau `"Email tersebut sudah digunakan pegawai lain"` | Aturan validasi unik di `StoreEmployeeRequest` / `UpdateEmployeeRequest` menolak NIP atau email duplikat. | Periksa apakah pegawai sudah ada di direktori, atau gunakan NIP dan alamat email institusi yang unik. |
+| Gagal simpan: `"Tanggal lahir harus sebelum hari ini"` atau pesan wajib isi lainnya | Input wajib ada yang kosong, jumlah anak bernilai negatif, atau tanggal lahir diisi tanggal hari ini / masa depan. | Lengkapi seluruh bidang bertanda `*`, isi jumlah anak minimal `0`, dan pastikan tanggal lahir sebelum hari ini. |
+| Gagal simpan: `Data truncated` / nilai pilihan ditolak database | Nilai `education_grade`, `functional_position`, atau `status` tidak cocok dengan daftar `enum` di migrasi. | Pilih opsi resmi langsung dari menu dropdown pada formulir (`D3/S1/S2/S3`, jabatan fungsional, dan status). |
+| Daftar pegawai kosong saat membuka tautan `Mendekati Pensiun` | Tidak ada pegawai berstatus `Aktif` dengan sisa masa pengabdian `<= 5` tahun, atau semua pegawai senior berstatus `Pensiun`. | Klik `"Reset Filter"` untuk melihat seluruh pegawai, atau cek `birth_date` dan `retirement_age` pegawai. |
+| Foto profil tampil sebagai ikon siluet abu-abu | Komputer sedang offline atau akses ke CDN foto placeholder (`randomuser.me`) diblokir jaringan. | Periksa koneksi internet jika ingin foto eksternal tampil; fallback siluet SVG menjaga UI tidak rusak saat offline. |
+
 ### C. Detail Pegawai (`/employees/{id}`)
 Memiliki 3 tab terpisah untuk menjaga tampilan tetap fokus:
 1. **Tab 1: Profil & Prediksi Pensiun:** Menampilkan seluruh data identitas, No. KK, jumlah anak, jabatan, tupoksi lengkap, dan panel khusus Prediksi Masa Pensiun (BUP, estimasi tanggal pensiun, sisa tahun pengabdian).
 2. **Tab 2: Repositori Dokumen:** Berisi tombol `"Catat Pembaruan Dokumen"` untuk menyimpan arsip (`Kartu Keluarga`, `Ijazah`, `SK Jabatan`, `Sertifikat Kompetensi`), catatan perubahan, tanggal pencatatan, serta unggah berkas opsional (`PDF/JPG/PNG`, maksimal 5 MB) yang bisa diunduh kembali kapan saja.
 3. **Tab 3: Evaluasi & Progres:** Berisi tombol `"Input Evaluasi Baru"` untuk mencatat skor target, beban kerja, kinerja, kompetensi, status progres, serta ringkasan narasi pimpinan, diikuti riwayat evaluasi antar periode.
 
+**Kemungkinan Error & Troubleshooting Modul Detail Pegawai, Dokumen & Evaluasi (`/employees/{id}`):**
+
+| Sub-Modul | Gejala Error / Masalah | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- | :--- |
+| Profil & Pensiun | Sisa tahun pensiun `0` atau tanggal pensiun tidak sesuai | `birth_date` atau `retirement_age` (batas valid `50` sampai `75`) belum tepat. | Klik **Edit Data**, perbaiki tanggal lahir dan sesuaikan batas usia pensiun (60 Tendik, 65 Dosen, 70 Guru Besar). |
+| Repositori Dokumen | `"Berkas harus berformat PDF, JPG, JPEG, atau PNG"` | File yang dipilih berformat lain (misal `.docx`, `.zip`, `.webp`). | Konversi berkas menjadi PDF, JPG, atau PNG sebelum mengunggah. |
+| Repositori Dokumen | `"Ukuran berkas maksimal 5 MB"` atau upload gagal/timeout (`413`) | Ukuran file melebihi `5120 KB`, atau batas `upload_max_filesize` / `post_max_size` di `php.ini` terlalu kecil. | Kompres PDF/gambar di bawah 5 MB, dan pastikan konfigurasi `php.ini` serta Nginx `client_max_body_size` >= `10M`. |
+| Repositori Dokumen | Error `404 Not Found` saat klik tombol **Unduh** | Berkas fisik hilang di `storage/app/public/employee-documents/`, atau `php artisan storage:link` belum dibuat. | Jalankan `php artisan storage:link`; catatan arsip bawaan seeder memang hanya berupa catatan fisik (`has_file: false`) tanpa file. |
+| Repositori Dokumen | Gagal menyimpan file (`Permission denied` di Linux/macOS) | Folder `storage/app/public` tidak memiliki izin tulis oleh proses PHP/web server. | Pastikan kepemilikan dan izin tulis pada folder `storage/` dan `bootstrap/cache/`. |
+| Evaluasi & Progres | Validasi gagal saat simpan evaluasi | Salah satu skor (`target_achievement`, `workload_score`, `performance_score`, `competency_score`) di luar `0` sampai `100`, `period` kosong, atau ringkasan kosong. | Isi periode (misal `2026-S2`), masukkan keempat skor angka bulat `0` hingga `100`, dan isi ringkasan kompetensi. |
+| Navigasi Tab | Setelah simpan/hapus dokumen atau evaluasi kembali ke tab Profil | Redirect controller kehilangan parameter `?tab=documents` atau `?tab=evaluations`. | Pastikan `EmployeeDocumentController` dan `EmployeeEvaluationController` mengarahkan ke rute dengan query `tab` dan browser tidak memblokir URL parameter. |
+
 ### D. Unit Kerja & Kapasitas SDM (`/units`)
 Halaman untuk mengelola unit/fakultas/biro beserta `ideal_capacity`:
 - Menampilkan ringkasan total unit serta jumlah unit berstatus `Normal`, `Kekurangan`, dan `Overload`.
 - Dilengkapi pencarian unit, pagination 10 baris per halaman, serta modal Tambah/Edit dan Hapus Unit.
 - **Proteksi Data:** Sistem otomatis menolak penghapusan unit apabila di unit tersebut masih ada pegawai terdaftar, agar data kepegawaian tidak kehilangan relasi unitnya.
+
+**Kemungkinan Error & Troubleshooting Modul Unit & Kapasitas (`/units`):**
+
+| Gejala Error / Masalah | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| Toast error merah `"Unit ... tidak dapat dihapus karena masih memiliki pegawai terdaftar"` | Proteksi `restrictOnDelete()` dan pengecekan `UnitController@destroy` mencegah pegawai kehilangan relasi `unit_id`. | Pindahkan dulu semua pegawai di unit tersebut ke unit lain lewat menu **Data Pegawai -> Edit**, lalu ulangi hapus unit. |
+| Gagal simpan: `"Kode unit sudah terdaftar"` | Kode unit bersifat unik di tabel `units` (otomatis diubah ke huruf kapital sebelum validasi). | Gunakan kode unit unik yang belum dipakai unit lain (maksimal 20 karakter). |
+| Gagal simpan: `"Kapasitas ideal minimal 1 pegawai"` atau melebihi batas | Input `ideal_capacity` bernilai `0`, negatif, atau lebih dari `500`. | Isi bilangan bulat antara `1` sampai `500`. |
+| Status unit tetap `Kekurangan` atau tiba-tiba `Overload` | Status hanya menghitung pegawai berstatus `Aktif` (`Cuti`/`Pensiun` tidak dihitung) dibanding `ideal_capacity` (`<80%` = Kekurangan, `>100%` = Overload). | Periksa jumlah pegawai berstatus `Aktif` pada unit tersebut atau sesuaikan angka `ideal_capacity` melalui tombol Edit Unit. |
 
 ---
 
@@ -309,16 +352,16 @@ Ringkasan alur instalasi di kedua platform:
 
 ---
 
-## 9. Troubleshooting Umum
+## 9. Troubleshooting Umum & Infrastruktur Sistem
 
-*(Untuk kendala spesifik sistem operasi, lihat bagian Troubleshooting di [docs/INSTALASI_WINDOWS.md](./docs/INSTALASI_WINDOWS.md) atau [docs/INSTALASI_MACOS_TAHOE.md](./docs/INSTALASI_MACOS_TAHOE.md).)*
+*(Untuk kendala instalasi khusus sistem operasi, lihat bagian Troubleshooting di [docs/INSTALASI_WINDOWS.md](./docs/INSTALASI_WINDOWS.md) atau [docs/INSTALASI_MACOS_TAHOE.md](./docs/INSTALASI_MACOS_TAHOE.md).)*
 
-| Gejala | Penyebab Umum | Solusi Cepat |
-| :--- | :--- | :--- |
-| `mysql` CLI gagal konek pada `localhost` di Windows atau macOS DBngin | Klien MySQL mencoba soket lokal (`mysql.sock`), sedangkan Laragon/DBngin memakai TCP port `3306`. | Selalu isi `DB_HOST=127.0.0.1` di `.env` dan gunakan `mysql -h 127.0.0.1 -P 3306 -u root`. |
-| `zsh: command not found: brew` di macOS Tahoe | Path Homebrew belum ditambahkan ke profil `~/.zshrc`. | Jalankan `echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc` lalu buka ulang Terminal. |
-| Port `3306` di DBngin gagal Start (merah) | Sudah ada layanan MySQL lain (misalnya dari Homebrew `brew services`) yang memakai port `3306`. | Hentikan MySQL lain dengan `brew services stop mysql`, lalu klik Start kembali di DBngin. |
-| Tampilan tidak berubah setelah mengedit file `.jsx` atau `.css` | Browser masih membaca hasil build lama atau `npm run dev` belum jalan. | Jalankan `npm run build` (atau `npm run dev` saat coding), lalu refresh halaman. |
-| File dokumen yang baru diunggah tidak bisa diunduh (`404`) | Tautan simbolis `public/storage` belum dibuat. | Jalankan `php artisan storage:link`. |
-| Unit gagal dihapus dengan pesan error merah | Di dalam unit tersebut masih ada pegawai terdaftar (`restrictOnDelete`). | Pindahkan atau edit unit penempatan pegawai terlebih dahulu di menu Data Pegawai, baru hapus unitnya. |
-| Ingin mengembalikan data demo ke kondisi awal | Data uji coba sudah banyak diubah atau dihapus saat demo. | Jalankan `php artisan migrate:fresh --seed` untuk mereset database ke 5 unit dan 25 pegawai awal. |
+| Modul / Lapisan | Gejala Error | Penyebab Utama | Solusi Cepat |
+| :--- | :--- | :--- | :--- |
+| **Database MySQL** | `SQLSTATE[HY000] [2002] Connection refused` / `No such file or directory` | Layanan MySQL di Laragon/DBngin belum dinyalakan, atau `.env` memakai `DB_HOST=localhost` alih-alih `127.0.0.1`. | Nyalakan MySQL pada port `3306` dan pastikan `.env` berisi `DB_HOST=127.0.0.1`. |
+| **Session / CSRF** | Error `419 Page Expired` saat menyimpan atau menghapus data | Sesi browser kedaluwarsa, `SESSION_DRIVER=database` saat tabel `sessions` belum siap, atau cache konfigurasi usang. | Refresh halaman, pastikan `SESSION_DRIVER=file` di `.env`, lalu jalankan `php artisan optimize:clear`. |
+| **Vite / Frontend** | `Vite manifest not found at: public/build/manifest.json` | Aset frontend belum dikompilasi dan dev server Vite tidak aktif. | Jalankan `npm run build` (atau `npm run dev` saat mode pengembangan). |
+| **Ziggy Routing** | `Ziggy error: route '...' is not in the route list` | Cache rute Laravel usang atau `@routes` tidak termuat di `app.blade.php`. | Jalankan `php artisan route:clear` dan muat ulang browser. |
+| **Storage Link** | File dokumen yang baru diunggah tidak bisa diunduh (`404`) | Tautan simbolis `public/storage` belum dibuat. | Jalankan `php artisan storage:link`. |
+| **Composer / PHP** | Error kompatibilitas saat `composer install` | Versi PHP di CLI lebih rendah dari `8.2` atau ekstensi wajib tidak aktif. | Cek `php -v` (>= 8.2) dan aktifkan ekstensi `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`. |
+| **Reset Demo** | Data uji coba rusak atau ingin kembali ke 5 unit dan 25 pegawai awal | Data sudah banyak diubah selama demonstrasi. | Jalankan `php artisan migrate:fresh --seed`. |
