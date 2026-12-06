@@ -14,7 +14,7 @@ Panduan ini disusun lengkap dari nol khusus untuk **macOS Tahoe** (mendukung Mac
 7. [Langkah 7: Konfigurasi File `.env` untuk DBngin](#langkah-7-konfigurasi-file-env-untuk-dbngin)
 8. [Langkah 8: Generate Key, Storage Link, Migrasi, Seeder & Build](#langkah-8-generate-key-storage-link-migrasi-seeder--build)
 9. [Langkah 9: Menjalankan Aplikasi & Pengujian Otomatis](#langkah-9-menjalankan-aplikasi--pengujian-otomatis)
-10. [Troubleshooting Khusus macOS Tahoe + DBngin](#10-troubleshooting-khusus-macos-tahoe--dbngin)
+10. [Daftar Lengkap Kemungkinan Error & Troubleshooting (macOS Tahoe + Homebrew + DBngin)](#10-daftar-lengkap-kemungkinan-error--troubleshooting-macos-tahoe--homebrew--dbngin)
 
 ---
 
@@ -213,16 +213,51 @@ Penjelasan fungsi tiap perintah:
 
 ---
 
-## 10. Troubleshooting Khusus macOS Tahoe + DBngin
+## 10. Daftar Lengkap Kemungkinan Error & Troubleshooting (macOS Tahoe + Homebrew + DBngin)
 
-| Gejala | Penyebab Umum | Solusi Cepat |
+### A. Error Homebrew, Terminal Zsh, Git, PHP, Composer & NPM
+
+| Pesan / Gejala Error | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
 | :--- | :--- | :--- |
-| `SQLSTATE[HY000] [2002] No such file or directory` saat migrasi | Di `.env` tertulis `DB_HOST=localhost` sehingga PHP mencari Unix socket yang tidak dipakai DBngin. | Ubah menjadi `DB_HOST=127.0.0.1` dan `DB_PORT=3306` di `.env`, lalu jalankan ulang `php artisan migrate:fresh --seed`. |
-| Layanan MySQL di DBngin gagal Start atau indikator tetap merah | Port `3306` sudah dipakai MySQL lain (misalnya `mysql` dari Homebrew `brew services` atau MAMP). | Hentikan MySQL Homebrew dengan `brew services stop mysql` (atau ubah port server DBngin ke `3307` dan samakan `DB_PORT=3307` di `.env`). |
-| `zsh: command not found: brew` setelah instalasi Homebrew | Path Homebrew belum tersimpan di `~/.zshrc` atau Terminal belum dibuka ulang. | Jalankan `echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc` (Apple Silicon) lalu buka tab Terminal baru. |
+| `zsh: command not found: brew` setelah instalasi Homebrew | Path Homebrew belum tersimpan di `~/.zshrc` atau Terminal belum dibuka ulang. | Jalankan `echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc` (Apple Silicon) atau `/usr/local/bin/brew` (Intel), lalu buka tab Terminal baru. |
+| `xcode-select: error: no developer tools were found` | Xcode Command Line Tools belum terpasang atau perlu reset setelah update macOS Tahoe. | Jalankan `xcode-select --install` dan tunggu hingga selesai. |
 | DBngin tidak bisa dibuka karena peringatan keamanan macOS Tahoe | Gatekeeper memblokir aplikasi unduhan pertama kali. | Buka **System Settings -> Privacy & Security**, gulir ke bawah lalu klik **Open Anyway** di samping keterangan DBngin. |
 | `command not found: mysql` di Terminal biasa | Binary MySQL milik DBngin berada di dalam paket DBngin, bukan di `/opt/homebrew/bin`. | Gunakan tombol ikon terminal **`>_`** langsung dari jendela DBngin untuk membuka sesi MySQL CLI. |
-| File dokumen yang diunggah gagal diunduh (`404`) atau gagal simpan (`Permission denied`) | Tautan simbolis `public/storage` belum dibuat atau hak akses folder `storage/` terkunci. | Jalankan `php artisan storage:link` dan pastikan folder `storage/` memiliki izin tulis (`chmod -R 775 storage bootstrap/cache`). |
-| Tampilan tidak berubah setelah mengedit file `.jsx` / `.css` | Browser membaca bundel `public/build` lama. | Jalankan `npm run build` (atau nyalakan `npm run dev` selama mengedit), lalu refresh browser. |
+| `composer install` gagal: `requires php ^8.2` atau memory limit habis | Sistem masih memakai PHP lama atau `memory_limit` terlalu kecil. | Jalankan `brew upgrade php`, cek `php -v` (>= 8.2), dan ulangi `php -d memory_limit=-1 $(which composer) install`. |
+| `npm install` gagal (`EACCES` / `ERESOLVE` / timeout) | Cache NPM rusak atau folder global pernah dibuat dengan `sudo`. | Jangan gunakan `sudo npm`; jalankan `npm cache clean --force` lalu ulangi `npm install`. |
+| `No application encryption key has been specified` (`MissingAppKeyException`) | File `.env` baru disalin dari `.env.example` dan `APP_KEY` masih kosong. | Jalankan `php artisan key:generate`, lalu jalankan `php artisan config:clear`. |
+| `could not find driver` (`PDOException`) | Ekstensi `pdo_mysql` tidak aktif pada PHP yang sedang dipakai. | Pastikan memakai PHP dari Homebrew (`which php` harus mengarah ke `/opt/homebrew/bin/php`), bukan binary lama. |
 
-*(Untuk daftar error spesifik tiap modul aplikasi seperti Dashboard, Pegawai, Upload Dokumen, Evaluasi, dan Unit, lihat [DOKUMENTASI_KMS.md](../DOKUMENTASI_KMS.md).)*
+### B. Error Database MySQL & Migrasi Laravel (DBngin)
+
+| Pesan / Gejala Error | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| `SQLSTATE[HY000] [2002] No such file or directory` saat migrasi | Di `.env` tertulis `DB_HOST=localhost` sehingga PHP mencari Unix socket `/tmp/mysql.sock` yang tidak dipakai DBngin. | Ubah menjadi `DB_HOST=127.0.0.1` dan `DB_PORT=3306` di `.env`, lalu jalankan ulang `php artisan migrate:fresh --seed`. |
+| `SQLSTATE[HY000] [2002] Connection refused` | Layanan MySQL di aplikasi **DBngin** belum dijalankan (masih berhenti). | Buka DBngin lalu klik tombol **Start** di samping server `simpeg-mysql` hingga indikator hijau. |
+| Layanan MySQL di DBngin gagal Start atau indikator tetap merah | Port `3306` sudah dipakai MySQL lain (misalnya `mysql` dari `brew services` atau MAMP). | Jalankan `brew services stop mysql` di Terminal (atau ubah port server DBngin ke `3307` dan samakan `DB_PORT=3307` di `.env`). |
+| `SQLSTATE[HY000] [1049] Unknown database 'simpeg_kms'` | Database `simpeg_kms` belum dibuat di DBngin. | Klik tombol **`>_`** di DBngin lalu jalankan `mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS simpeg_kms;"`. |
+| `SQLSTATE[HY000] [1045] Access denied for user 'root'@'127.0.0.1'` | Password user `root` pada server DBngin Anda diubah dari bawaan kosong. | Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` di `.env`, lalu jalankan `php artisan config:clear`. |
+| `SQLSTATE[42S02]: Base table or view not found` | Migrasi belum dijalankan atau `.env` masih memakai `DB_CONNECTION=sqlite`. | Pastikan `.env` memakai `DB_CONNECTION=mysql` dan `DB_DATABASE=simpeg_kms`, lalu jalankan `php artisan migrate:fresh --seed`. |
+| `SQLSTATE[23000]: Integrity constraint violation` saat hapus/simpan | Ada data duplikat (`nip`/`email`/`code` unik) atau mencoba menghapus unit yang masih punya pegawai. | Gunakan NIP/email/kode unik, atau pindahkan pegawai sebelum menghapus unit. |
+
+### C. Error Vite, Inertia.js, Ziggy, Session & Storage
+
+| Pesan / Gejala Error | Penyebab Utama | Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| `Vite manifest not found at: public/build/manifest.json` (`ViteException`) | `npm run build` belum pernah dijalankan dan `npm run dev` sedang tidak jalan. | Jalankan `npm run build` (atau nyalakan `npm run dev` di tab Terminal terpisah saat pengembangan). |
+| Halaman blank putih atau gagal memuat CSS/JS setelah menutup `npm run dev` | File `public/hot` tertinggal sehingga Laravel tetap mengarah ke `localhost:5173`. | Jalankan `rm -f public/hot && npm run build`, lalu refresh browser (`Cmd + Shift + R`). |
+| `419 Page Expired` (`TokenMismatchException`) saat mengirim formulir | Sesi CSRF kedaluwarsa atau `SESSION_DRIVER=database` bermasalah. | Pastikan `SESSION_DRIVER=file` di `.env`, jalankan `php artisan optimize:clear`, lalu refresh halaman. |
+| `Ziggy error: route '...' is not in the route list` | Cache rute Laravel usang atau rute baru belum terbaca browser. | Jalankan `php artisan route:clear` lalu muat ulang browser. |
+| File dokumen yang diunggah gagal diunduh (`404`) atau gagal simpan (`Permission denied`) | Tautan simbolis `public/storage` belum dibuat atau hak akses folder `storage/` terkunci. | Jalankan `php artisan storage:link` dan pastikan izin tulis folder dengan `chmod -R 775 storage bootstrap/cache`. |
+
+### D. Error per Modul Aplikasi (Dashboard, Pegawai, Dokumen, Evaluasi, Unit)
+
+| Modul | Gejala Error / Masalah | Penyebab & Cara Mengatasi (Troubleshoot) |
+| :--- | :--- | :--- |
+| **Dashboard (`/dashboard`)** | Grafik Recharts tidak muncul / tinggi `0`, KPI `0%`, atau filter status kosong | Pastikan `npm run build` terbaru sudah jalan, `php artisan migrate:fresh --seed` sudah dieksekusi, dan klik `"Tampilkan Semua Pegawai"` jika filter status kosong. |
+| **Data Pegawai (`/employees`)** | `400 InvalidFilterQuery` / `InvalidSortQuery` dari Spatie Query Builder | Gunakan hanya filter resmi (`search`, `unit_id`, `education_grade`, `functional_position`, `status`, `retirement`) dan sort resmi (`name`, `nip`, `education_grade`, `birth_date`, `status`), atau klik **Reset Filter**. |
+| **Form Pegawai (`/employees/create`, `/edit`)** | Error validasi NIP/email duplikat, tanggal lahir, atau `Data truncated` | Gunakan NIP 18 digit dan email unik, isi tanggal lahir sebelum hari ini, dan pilih jenjang/jabatan/status langsung dari dropdown. |
+| **Repositori Dokumen (`/employees/{id}`)** | `"Berkas harus berformat PDF, JPG, JPEG, atau PNG"` atau `"Ukuran berkas maksimal 5 MB"` / error `413` | Gunakan file PDF/JPG/PNG di bawah 5 MB dan pastikan `upload_max_filesize` & `post_max_size` di `php.ini` (`$(php --ini)`) >= `10M`. |
+| **Evaluasi (`/employees/{id}`)** | Gagal simpan evaluasi atau skor ditolak | Pastikan keempat skor (`target_achievement`, `workload_score`, `performance_score`, `competency_score`) bernilai `0` sampai `100` dan `period` serta `competency_summary` terisi. |
+| **Unit & Kapasitas (`/units`)** | Error merah `"Unit ... tidak dapat dihapus karena masih memiliki pegawai terdaftar"` | Proteksi relasi `restrictOnDelete()`. Pindahkan semua pegawai di unit tersebut ke unit lain lewat menu **Data Pegawai -> Edit**, lalu ulangi hapus unit. |
+| **Reset Data Demo** | Data uji coba sudah berantakan saat simulasi | Jalankan `php artisan migrate:fresh --seed` untuk mengembalikan 5 unit, 25 pegawai, 84 dokumen, dan 35 evaluasi awal. |
