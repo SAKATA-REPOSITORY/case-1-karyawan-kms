@@ -11,9 +11,9 @@ Panduan ini menjelaskan aplikasi **SIMPEG KMS (MVP v1)** secara menyeluruh dari 
 4. [Struktur Database MySQL dan Kamus Data](#4-struktur-database-mysql-dan-kamus-data)
 5. [Peta Folder dan Daftar Rute Aplikasi](#5-peta-folder-dan-daftar-rute-aplikasi)
 6. [Alasan Pemilihan Teknologi](#6-alasan-pemilihan-teknologi)
-7. [Cara Menjalankan di Lokal (Laragon / Windows)](#7-cara-menjalankan-di-lokal-laragon--windows)
+7. [Panduan Instalasi Lokal (Windows & macOS Tahoe)](#7-panduan-instalasi-lokal-windows--macos-tahoe)
 8. [Panduan Deploy ke Internet (Produksi)](#8-panduan-deploy-ke-internet-produksi)
-9. [Troubleshooting Masalah Umum](#9-troubleshooting-masalah-umum)
+9. [Troubleshooting Umum](#9-troubleshooting-umum)
 
 ---
 
@@ -265,61 +265,19 @@ Saat menjalankan `php artisan migrate:fresh --seed`, sistem mengisi data realist
 
 ---
 
-## 7. Cara Menjalankan di Lokal (Laragon / Windows)
+## 7. Panduan Instalasi Lokal (Windows & macOS Tahoe)
 
-### Prasyarat
-Pastikan sudah terpasang **PHP 8.2+**, **Composer**, **Node.js & NPM**, dan **MySQL** (misalnya lewat Laragon yang sedang berjalan).
+Panduan instalasi lengkap dari pemasangan alat hingga menjalankan aplikasi secara lokal sudah dipisahkan per sistem operasi di dalam folder `docs/`:
 
-### Langkah Instalasi Pertama Kali
-1. **Pasang dependensi backend dan frontend:**
-   ```bash
-   composer install
-   npm install
-   ```
-2. **Pastikan pengaturan `.env` mengarah ke MySQL lokal:**
-   ```env
-   APP_NAME="SIMPEG KMS"
-   APP_LOCALE=id
+- **Pengguna Windows (Laragon + MySQL):** Buka [docs/INSTALASI_WINDOWS.md](./docs/INSTALASI_WINDOWS.md)
+- **Pengguna macOS Tahoe (Homebrew + DBngin):** Buka [docs/INSTALASI_MACOS_TAHOE.md](./docs/INSTALASI_MACOS_TAHOE.md)
 
-   DB_CONNECTION=mysql
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_DATABASE=simpeg_kms
-   DB_USERNAME=root
-   DB_PASSWORD=
-
-   SESSION_DRIVER=file
-   ```
-3. **Buat database MySQL `simpeg_kms` (jika belum ada):**
-   ```bash
-   mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS simpeg_kms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-   ```
-4. **Siapkan kunci aplikasi, tautan storage, migrasi, data seeder, dan build aset:**
-   ```bash
-   php artisan key:generate
-   php artisan storage:link
-   php artisan migrate:fresh --seed
-   npm run build
-   ```
-5. **Jalankan server lokal:**
-   ```bash
-   php artisan serve
-   ```
-   Buka `http://127.0.0.1:8000` di browser (atau akses melalui virtual host Laragon seperti `http://case_crud_karyawan.test`).
-
-### Perintah Pengembangan Harian
-- Untuk mode pengembangan dengan *hot reload* tampilan React/Tailwind, jalankan di dua terminal terpisah:
-  ```bash
-  php artisan serve
-  ```
-  dan
-  ```bash
-  npm run dev
-  ```
-- Untuk menjalankan pengujian otomatis aplikasi:
-  ```bash
-  php artisan test
-  ```
+Ringkasan alur instalasi di kedua platform:
+1. Clone repositori: `git clone https://github.com/SAKATA-REPOSITORY/case-1-karyawan-kms.git`
+2. Pasang dependensi: `composer install` dan `npm install`
+3. Siapkan `.env` dari `.env.example` dengan `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=simpeg_kms`, `DB_USERNAME=root`
+4. Siapkan aplikasi & database: `php artisan key:generate`, `php artisan storage:link`, `php artisan migrate:fresh --seed`, dan `npm run build`
+5. Jalankan `php artisan serve` lalu buka `http://127.0.0.1:8000`
 
 ---
 
@@ -351,11 +309,15 @@ Pastikan sudah terpasang **PHP 8.2+**, **Composer**, **Node.js & NPM**, dan **My
 
 ---
 
-## 9. Troubleshooting Masalah Umum
+## 9. Troubleshooting Umum
+
+*(Untuk kendala spesifik sistem operasi, lihat bagian Troubleshooting di [docs/INSTALASI_WINDOWS.md](./docs/INSTALASI_WINDOWS.md) atau [docs/INSTALASI_MACOS_TAHOE.md](./docs/INSTALASI_MACOS_TAHOE.md).)*
 
 | Gejala | Penyebab Umum | Solusi Cepat |
 | :--- | :--- | :--- |
-| `mysql` CLI gagal konek pada `localhost` di Windows | Klien MySQL mencoba soket/IPv6 yang berbeda dari port Laragon. | Selalu gunakan host eksplisit `mysql -h 127.0.0.1 -P 3306 -u root`. |
+| `mysql` CLI gagal konek pada `localhost` di Windows atau macOS DBngin | Klien MySQL mencoba soket lokal (`mysql.sock`), sedangkan Laragon/DBngin memakai TCP port `3306`. | Selalu isi `DB_HOST=127.0.0.1` di `.env` dan gunakan `mysql -h 127.0.0.1 -P 3306 -u root`. |
+| `zsh: command not found: brew` di macOS Tahoe | Path Homebrew belum ditambahkan ke profil `~/.zshrc`. | Jalankan `echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc` lalu buka ulang Terminal. |
+| Port `3306` di DBngin gagal Start (merah) | Sudah ada layanan MySQL lain (misalnya dari Homebrew `brew services`) yang memakai port `3306`. | Hentikan MySQL lain dengan `brew services stop mysql`, lalu klik Start kembali di DBngin. |
 | Tampilan tidak berubah setelah mengedit file `.jsx` atau `.css` | Browser masih membaca hasil build lama atau `npm run dev` belum jalan. | Jalankan `npm run build` (atau `npm run dev` saat coding), lalu refresh halaman. |
 | File dokumen yang baru diunggah tidak bisa diunduh (`404`) | Tautan simbolis `public/storage` belum dibuat. | Jalankan `php artisan storage:link`. |
 | Unit gagal dihapus dengan pesan error merah | Di dalam unit tersebut masih ada pegawai terdaftar (`restrictOnDelete`). | Pindahkan atau edit unit penempatan pegawai terlebih dahulu di menu Data Pegawai, baru hapus unitnya. |
