@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Clock, Eye, Pencil, Plus, RotateCcw, Search, Trash2, Users } from 'lucide-react';
+import { ClipboardCheck, Clock, Eye, FileArchive, Pencil, Plus, RotateCcw, Search, Trash2, Users } from 'lucide-react';
 import AppLayout from '../../Layouts/AppLayout';
+import { ActionMenu } from '../../Components/ui/ActionMenu';
 import { AvatarInitials } from '../../Components/ui/AvatarInitials';
 import { Badge, getEmployeeStatusTone } from '../../Components/ui/Badge';
 import { Button } from '../../Components/ui/Button';
@@ -358,34 +359,50 @@ export default function EmployeesIndex({ employees, filters = {}, units = [], op
                                                         {employee.status}
                                                     </Badge>
                                                 </td>
-                                                <td className="px-5 py-3.5">
-                                                    <div className="flex items-center justify-end gap-1.5">
-                                                        <Link
-                                                            href={route('employees.show', employee.id)}
-                                                            aria-label={`Lihat detail ${employee.name}`}
-                                                            title="Detail & Repositori"
-                                                            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-700 hover:border-blue-600 hover:bg-blue-50"
-                                                        >
-                                                            <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                                        </Link>
-                                                        <Link
-                                                            href={route('employees.edit', employee.id)}
-                                                            aria-label={`Ubah data ${employee.name}`}
-                                                            title="Edit Pegawai"
-                                                            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-slate-100"
-                                                        >
-                                                            <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                                        </Link>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setDeleteTarget(employee)}
-                                                            aria-label={`Hapus ${employee.name}`}
-                                                            title="Hapus Pegawai"
-                                                            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-red-200 bg-white text-red-700 hover:bg-red-50"
-                                                        >
-                                                            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                                                        </button>
-                                                    </div>
+                                                <td className="px-5 py-3.5 text-right">
+                                                    <ActionMenu
+                                                        label={`Aksi untuk ${employee.name}`}
+                                                        items={[
+                                                            {
+                                                                key: 'show',
+                                                                label: 'Detail & Profil',
+                                                                icon: Eye,
+                                                                href: route('employees.show', employee.id),
+                                                            },
+                                                            {
+                                                                key: 'documents',
+                                                                label: 'Repositori Dokumen',
+                                                                icon: FileArchive,
+                                                                href: route('employees.show', {
+                                                                    employee: employee.id,
+                                                                    _query: { tab: 'documents' },
+                                                                }),
+                                                            },
+                                                            {
+                                                                key: 'evaluations',
+                                                                label: 'Evaluasi & Progres',
+                                                                icon: ClipboardCheck,
+                                                                href: route('employees.show', {
+                                                                    employee: employee.id,
+                                                                    _query: { tab: 'evaluations' },
+                                                                }),
+                                                            },
+                                                            {
+                                                                key: 'edit',
+                                                                label: 'Edit Pegawai',
+                                                                icon: Pencil,
+                                                                href: route('employees.edit', employee.id),
+                                                            },
+                                                            { type: 'divider', key: 'divider-danger' },
+                                                            {
+                                                                key: 'delete',
+                                                                label: 'Hapus Pegawai',
+                                                                icon: Trash2,
+                                                                tone: 'danger',
+                                                                onSelect: () => setDeleteTarget(employee),
+                                                            },
+                                                        ]}
+                                                    />
                                                 </td>
                                             </tr>
                                         ))}
